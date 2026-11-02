@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Car Tracker</title>
+<style>
+:root{
+  --bg:#f4f5f7;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;
+  --accent:#2563eb;--accent-text:#fff;--good:#16a34a;--bad:#dc2626;--chip:#eef2ff;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--line:#334155;--accent:#3b82f6;--chip:#1e3a5f}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+h1{font-size:1.15rem;margin:0}
+main{max-width:900px;margin:0 auto;padding:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--accent);color:var(--accent-text);border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+button.danger{background:var(--bad)}
+button.small{padding:5px 10px;font-size:.85rem}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px}
+label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:3px}
+.filters{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.grid.f{grid-template-columns:repeat(4,1fr)}.grid.form{grid-template-columns:repeat(4,1fr)}}
+.span2{grid-column:span 2}.span4{grid-column:1/-1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{margin-top:10px}
+.chip{background:var(--chip);border-radius:999px;padding:4px 6px 4px 12px;font-size:.85rem;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.chip b{cursor:pointer;opacity:.6;padding:0 4px}
+.summary{color:var(--muted);font-size:.9rem;margin:8px 2px}
+.cars{display:grid;gap:12px}
+@media(min-width:640px){.cars{grid-template-columns:repeat(2,1fr)}}
+.car{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.car h3{margin:0;font-size:1.05rem}
+.price{font-size:1.4rem;font-weight:700}
+.meta{color:var(--muted);font-size:.88rem}
+.badge{font-size:.75rem;border-radius:6px;padding:2px 8px;background:var(--chip);align-self:flex-start}
+.monthly{color:var(--good);font-weight:600}
+.notes{font-size:.9rem;white-space:pre-wrap}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--text);width:min(720px,96vw);max-height:92vh;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚗 Car Tracker</h1>
+  <div class="row">
+    <button class="ghost small" id="menuBtn">Backup</button>
+    <button id="addBtn">+ Add car</button>
+  </div>
+</header>
+
+<main>
+  <section class="filters">
+    <div class="grid f">
+      <div class="span2"><label>Search</label><input id="fSearch" placeholder="make, model, notes…"></div>
+      <div><label>Status</label>
+        <select id="fStatus"><option value="">All</option></select></div>
+      <div><label>Site</label>
+        <select id="fSite"><option value="">All</option></select></div>
+      <div><label>Max price</label><input id="fMaxPrice" type="number" inputmode="numeric" placeholder="$"></div>
+      <div><label>Max mileage</label><input id="fMaxMiles" type="number" inputmode="numeric" placeholder="mi"></div>
+      <div><label>Min year</label><input id="fMinYear" type="number" inputmode="numeric" placeholder="e.g. 2019"></div>
+      <div><label>Sort</label>
+        <select id="fSort">
+          <option value="added">Newest added</option>
+          <option value="price">Price: low → high</option>
+          <option value="monthly">Monthly: low → high</option>
+          <option value="miles">Mileage: low → high</option>
+          <option value="year">Year: new → old</option>
+        </select></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost small" id="saveFilter">Save this filter</button>
+      <button class="ghost small" id="clearFilter">Clear</button>
+    </div>
+    <div class="chips" id="savedChips"></div>
+  </section>
+
+  <div class="summary" id="summary"></div>
+  <div class="cars" id="cars"></div>
+</main>
+
+<dialog id="carDlg">
+  <form method="dialog" id="carForm">
+    <h2 id="dlgTitle" style="margin-top:0">Add car</h2>
+    <div class="grid form">
+      <div class="span4"><label>Listing link</label><input name="url" type="url" placeholder="https://www.carvana.com/vehicle/…"></div>
+      <div><label>Year</label><input name="year" type="number" inputmode="numeric"></div>
+      <div><label>Make</label><input name="make"></div>
+      <div><label>Model</label><input name="model"></div>
+      <div><label>Trim</label><input name="trim"></div>
+      <div><label>Mileage</label><input name="miles" type="number" inputmode="numeric"></div>
+      <div><label>Price ($)</label><input name="price" type="number" inputmode="decimal"></div>
+      <div><label>Down payment ($)</label><input name="down" type="number" inputmode="decimal"></div>
+      <div><label>Status</label><select name="status"></select></div>
+      <div><label>APR (%)</label><input name="apr" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label>Term (months)</label><input name="term" type="number" inputmode="numeric" value="72"></div>
+      <div><label>Color</label><input name="color"></div>
+      <div><label>Site (auto from link)</label><input name="site" placeholder="Carvana, CarMax…"></div>
+      <div class="span4"><label>Description / notes</label><textarea name="notes" rows="3"></textarea></div>
+      <div class="span4 meta" id="calcPreview"></div>
+    </div>
+    <div class="row" style="margin-top:14px;justify-content:space-between">
+      <button type="button" class="danger small" id="delBtn">Delete</button>
+      <div class="row">
+        <button type="button" class="ghost" id="cancelBtn">Cancel</button>
+        <button type="submit" id="saveBtn">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="backupDlg">
+  <h2 style="margin-top:0">Backup</h2>
+  <p class="meta">Your cars are saved only in this browser. Export a file to back up or move to another device.</p>
+  <div class="row">
+    <button id="exportBtn">Export JSON</button>
+    <button class="ghost" id="importBtn">Import JSON</button>
+    <button class="ghost" id="closeBackup">Close</button>
+  </div>
+  <input type="file" id="importFile" accept="application/json" hidden>
+</dialog>
+
+<script>
+const STATUSES = ["Watching","Interested","Contacted","Test drive","Financing","Bought","Rejected"];
+const KEY = "carTracker.cars.v1", FKEY = "carTracker.filters.v1";
+const $ = id => document.getElementById(id);
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { alert("Could not save (storage blocked?)"); } };
+
+let cars = load(KEY, []);
+let saved = load(FKEY, []);
+let editingId = null;
+
+const money = n => n || n === 0 ? "$" + Math.round(n).toLocaleString() : "—";
+const num = v => v === "" || v == null ? null : Number(v);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function monthly(c) {
+  if (c.price == null) return null;
+  const principal = Math.max(0, c.price - (c.down || 0));
+  const n = c.term || 0;
+  if (!n) return null;
+  const r = (c.apr || 0) / 100 / 12;
+  if (principal === 0) return 0;
+  return r === 0 ? principal / n : principal * r / (1 - Math.pow(1 + r, -n));
+}
+
+function siteFromUrl(u) {
+  try {
+    const h = new URL(u).hostname.replace(/^www\./, "");
+    const known = {"carvana.com":"Carvana","carmax.com":"CarMax","autotrader.com":"Autotrader","cars.com":"Cars.com","cargurus.com":"CarGurus","vroom.com":"Vroom","shift.com":"Shift","truecar.com":"TrueCar","facebook.com":"Facebook Marketplace","craigslist.org":"Craigslist","ebay.com":"eBay Motors"};
+    for (const k in known) if (h === k || h.endsWith("." + k)) return known[k];
+    return h;
+  } catch { return ""; }
+}
+
+const title = c => [c.year, c.make, c.model, c.trim].filter(Boolean).join(" ") || "Untitled car";
+const safeUrl = u => /^https?:\/\//i.test(u) ? u : "";
+
+/* ---------- filtering ---------- */
+function getFilter() {
+  return {
+    q: $("fSearch").value.trim(), status: $("fStatus").value, site: $("fSite").value,
+    maxPrice: $("fMaxPrice").value, maxMiles: $("fMaxMiles").value,
+    minYear: $("fMinYear").value, sort: $("fSort").value
+  };
+}
+function setFilter(f) {
+  $("fSearch").value = f.q || ""; $("fStatus").value = f.status || ""; $("fSite").value = f.site || "";
+  $("fMaxPrice").value = f.maxPrice || ""; $("fMaxMiles").value = f.maxMiles || "";
+  $("fMinYear").value = f.minYear || ""; $("fSort").value = f.sort || "added";
+  render();
+}
+
+function render() {
+  refreshSiteOptions();
+  const f = getFilter(), q = f.q.toLowerCase();
+  let list = cars.filter(c => {
+    if (q && !(title(c) + " " + (c.notes || "") + " " + (c.color || "") + " " + (c.site || "")).toLowerCase().includes(q)) return false;
+    if (f.status && c.status !== f.status) return false;
+    if (f.site && c.site !== f.site) return false;
+    if (f.maxPrice && (c.price == null || c.price > +f.maxPrice)) return false;
+    if (f.maxMiles && (c.miles == null || c.miles > +f.maxMiles)) return false;
+    if (f.minYear && (c.year == null || c.year < +f.minYear)) return false;
+    return true;
+  });
+  const inf = Infinity;
+  const sorters = {
+    added: (a, b) => b.added - a.added,
+    price: (a, b) => (a.price ?? inf) - (b.price ?? inf),
+    monthly: (a, b) => (monthly(a) ?? inf) - (monthly(b) ?? inf),
+    miles: (a, b) => (a.miles ?? inf) - (b.miles ?? inf),
+    year: (a, b) => (b.year ?? 0) - (a.year ?? 0)
+  };
+  list.sort(sorters[f.sort] || sorters.added);
+
+  $("summary").textContent = `${list.length} of ${cars.length} cars` +
+    (list.length ? ` · avg price ${money(list.reduce((s, c) => s + (c.price || 0), 0) / (list.filter(c => c.price != null).length || 1))}` : "");
+
+  $("cars").innerHTML = list.length ? list.map(c => {
+    const m = monthly(c), url = safeUrl(c.url);
+    return `<article class="car">
+      <span class="badge">${esc(c.status)}${c.site ? " · " + esc(c.site) : ""}</span>
+      <h3>${esc(title(c))}</h3>
+      <div class="price">${money(c.price)}</div>
+      <div class="meta">${c.miles != null ? c.miles.toLocaleString() + " mi" : "mileage —"}${c.color ? " · " + esc(c.color) : ""}</div>
+      ${c.down != null || m != null ? `<div class="meta">Down ${money(c.down || 0)}${c.apr != null ? " · " + c.apr + "% APR" : ""} · ${c.term || "—"} mo</div>` : ""}
+      ${m != null ? `<div class="monthly">≈ ${money(m)}/mo</div>` : ""}
+      ${c.notes ? `<div class="notes">${esc(c.notes)}</div>` : ""}
+      <div class="row" style="margin-top:6px">
+        ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><button class="small" type="button">Open listing ↗</button></a>` : ""}
+        <button class="ghost small" data-edit="${c.id}">Edit</button>
+      </div>
+    </article>`;
+  }).join("") : `<div class="empty">No cars yet. Tap “+ Add car” to start tracking.</div>`;
+
+  $("savedChips").innerHTML = saved.map((s, i) =>
+    `<span class="chip" data-apply="${i}">${esc(s.name)}<b data-remove="${i}" title="Delete">×</b></span>`).join("");
+}
+
+function refreshSiteOptions() {
+  const sel = $("fSite"), cur = sel.value;
+  const sites = [...new Set(cars.map(c => c.site).filter(Boolean))].sort();
+  sel.innerHTML = `<option value="">All</option>` + sites.map(s => `<option>${esc(s)}</option>`).join("");
+  sel.value = sites.includes(cur) ? cur : "";
+}
+
+/* ---------- form ---------- */
+const form = $("carForm");
+function fillStatusOptions() {
+  form.status.innerHTML = STATUSES.map(s => `<option>${s}</option>`).join("");
+  $("fStatus").innerHTML = `<option value="">All</option>` + STATUSES.map(s => `<option>${s}</option>`).join("");
+}
+function formCar() {
+  const d = new FormData(form);
+  return {
+    url: d.get("url").trim(), year: num(d.get("year")), make: d.get("make").trim(), model: d.get("model").trim(),
+    trim: d.get("trim").trim(), miles: num(d.get("miles")), price: num(d.get("price")), down: num(d.get("down")),
+    apr: num(d.get("apr")), term: num(d.get("term")), color: d.get("color").trim(), site: d.get("site").trim(),
+    status: d.get("status"), notes: d.get("notes").trim()
+  };
+}
+function updatePreview() {
+  const c = formCar(), m = monthly(c);
+  $("calcPreview").textContent = m != null ? `Estimated payment: ${money(m)}/mo (financing ${money(Math.max(0, c.price - (c.down || 0)))})` : "";
+}
+function openForm(id) {
+  editingId = id || null;
+  form.reset(); form.term.value = 72; form.status.value = "Watching";
+  $("dlgTitle").textContent = id ? "Edit car" : "Add car";
+  $("delBtn").style.display = id ? "" : "none";
+  if (id) {
+    const c = cars.find(x => x.id === id);
+    for (const k of ["url","year","make","model","trim","miles","price","down","apr","term","color","site","status","notes"])
+      form[k].value = c[k] ?? "";
+  }
+  updatePreview();
+  $("carDlg").showModal();
+}
+
+form.addEventListener("input", updatePreview);
+form.url.addEventListener("input", () => { if (!form.site.value || form.site.dataset.auto === "1") { form.site.value = siteFromUrl(form.url.value); form.site.dataset.auto = "1"; } });
+form.site.addEventListener("input", () => { form.site.dataset.auto = "0"; });
+
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  const c = formCar();
+  if (c.url && !safeUrl(c.url)) return alert("Link must start with http:// or https://");
+  if (!c.site) c.site = siteFromUrl(c.url);
+  if (editingId) Object.assign(cars.find(x => x.id === editingId), c);
+  else cars.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()), added: Date.now(), ...c });
+  save(KEY, cars); $("carDlg").close(); render();
+});
+$("cancelBtn").onclick = () => $("carDlg").close();
+$("delBtn").onclick = () => {
+  if (confirm("Delete this car?")) { cars = cars.filter(c => c.id !== editingId); save(KEY, cars); $("carDlg").close(); render(); }
+};
+
+/* ---------- wiring ---------- */
+$("addBtn").onclick = () => openForm();
+$("cars").addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (b) openForm(b.dataset.edit); });
+["fSearch","fStatus","fSite","fMaxPrice","fMaxMiles","fMinYear","fSort"].forEach(id => $(id).addEventListener("input", render));
+$("clearFilter").onclick = () => setFilter({});
+$("saveFilter").onclick = () => {
+  const name = prompt("Name this filter (e.g. “SUVs under $25k”)"); if (!name) return;
+  saved.push({ name, ...getFilter() }); save(FKEY, saved); render();
+};
+$("savedChips").addEventListener("click", e => {
+  const rm = e.target.closest("[data-remove]");
+  if (rm) { saved.splice(+rm.dataset.remove, 1); save(FKEY, saved); return render(); }
+  const ap = e.target.closest("[data-apply]");
+  if (ap) setFilter(saved[+ap.dataset.apply]);
+});
+
+$("menuBtn").onclick = () => $("backupDlg").showModal();
+$("closeBackup").onclick = () => $("backupDlg").close();
+$("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({ cars, filters: saved }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `car-tracker-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.cars)) throw new Error();
+    if (!confirm(`Import ${data.cars.length} cars? This replaces your current list.`)) return;
+    cars = data.cars; saved = Array.isArray(data.filters) ? data.filters : [];
+    save(KEY, cars); save(FKEY, saved); $("backupDlg").close(); render();
+  } catch { alert("That file isn't a valid Car Tracker backup."); }
+  e.target.value = "";
+};
+
+fillStatusOptions();
+render();
+</script>
+</body>
+</html>
